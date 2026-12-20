@@ -1,10 +1,3 @@
-"""Korekce stínění objektivu (DNG opcode GainMap) pro DNG z telefonů Pixel.
-
-Pixel ukládá korekci vinětace a barevného stínění do DNG tagu OpcodeList2
-jako čtyři mapy GainMap (jedna pro každý kanál Bayerovy masky). LibRaw (a tím
-i rawpy) je sám neaplikuje, takže bez tohoto kroku mají fotky tmavé a
-barevně posunuté rohy.
-"""
 from __future__ import annotations
 
 import struct
@@ -31,11 +24,10 @@ class GainMap:
     spacing_h: float
     origin_v: float
     origin_h: float
-    data: np.ndarray  # (points_v, points_h, map_planes) float32
+    data: np.ndarray
 
 
 def parse_opcode_list(buf: bytes) -> list[GainMap]:
-    """Rozparsuje binární OpcodeList (big-endian) a vrátí všechny GainMap."""
     maps: list[GainMap] = []
     if not buf or len(buf) < 4:
         return maps
@@ -66,7 +58,6 @@ def parse_opcode_list(buf: bytes) -> list[GainMap]:
 
 
 def read_gain_maps(path: str) -> list[GainMap]:
-    """Najde OpcodeList2 v DNG (i v pod-IFD) a vrátí mapy. Při chybě []. """
     try:
         import tifffile
     except ImportError:
@@ -97,10 +88,6 @@ def read_gain_maps(path: str) -> list[GainMap]:
 
 
 def apply_gain_maps(raw, maps: list[GainMap]) -> int:
-    """Aplikuje mapy přímo na Bayerova data v objektu rawpy (na místě).
-
-    Vrací počet použitých map.
-    """
     img = raw.raw_image_visible
     if img.ndim != 2:
         return 0
@@ -120,7 +107,6 @@ def apply_gain_maps(raw, maps: list[GainMap]) -> int:
         rows = np.arange(gm.top, bottom, gm.row_pitch, dtype=np.float32)
         cols = np.arange(gm.left, right, gm.col_pitch, dtype=np.float32)
         pts_v, pts_h = gm.data.shape[:2]
-        # souřadnice pixelu v relativních jednotkách (0..1) -> index do mapy
         yi = (rows / max(1, height - 1) - gm.origin_v) / (gm.spacing_v or 1.0)
         xi = (cols / max(1, width - 1) - gm.origin_h) / (gm.spacing_h or 1.0)
         yi = np.clip(yi, 0, pts_v - 1).astype(np.float32)

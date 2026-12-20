@@ -1,7 +1,3 @@
-"""Pixel RAW Enhancer – desktop app for enhancing DNG photos from Pixel phones.
-
-Usage:  python app.py [file.dng]
-"""
 from __future__ import annotations
 
 import os
@@ -22,12 +18,11 @@ from PySide6.QtWidgets import (
 import pipeline
 from pipeline import Params
 
-PREVIEW_MAX = 1400          # delší strana zmenšeného náhledu
-CROP_SIZE = (1400, 1000)    # velikost výřezu 100 %
+PREVIEW_MAX = 1400
+CROP_SIZE = (1400, 1000)
 
 RAW_FILTER = "RAW files (*.dng *.DNG *.nef *.cr2 *.cr3 *.arw *.raf *.rw2 *.orf);;All files (*)"
 
-# (atribut, popisek, min, max, dělitel)
 SLIDERS = {
     "Tone & Color": [
         ("exposure", "Exposure (EV)", -300, 800, 100),
@@ -59,8 +54,6 @@ SLIDERS = {
 }
 
 
-# Jednoduché funkce: (klíč, popisek, nápověda). Každá posouvá několik
-# podrobných posuvníků najednou – viz apply_macros().
 MACROS = [
     ("stars", "Boost stars", "Right: brighter stars and more faint stars.\nLeft: smaller, dimmer stars."),
     ("milky", "Boost Milky Way", "Strengthens the glow and dark lanes of the Milky Way."),
@@ -72,7 +65,6 @@ MACROS = [
 
 
 def apply_macros(base: Params, m: dict) -> Params:
-    """Výchozí nastavení (z Auto) + jednoduché funkce -> podrobné parametry."""
     def c(v, lo, hi):
         return float(min(hi, max(lo, v)))
 
@@ -91,7 +83,7 @@ def apply_macros(base: Params, m: dict) -> Params:
     p.contrast = c(base.contrast + 20 * d, -100, 100)
     h = m.get("smooth", 0.0)
     p.smooth = c(base.smooth + 40 * h - 15 * max(s, 0), 0, 100)
-    if base.black_point <= 0:                       # běžná fotka: hladší = víc odšumění
+    if base.black_point <= 0:
         p.denoise_luma = c(base.denoise_luma + 30 * h, 0, 100)
     col = m.get("color", 0.0)
     p.saturation = c(base.saturation + 60 * col, -100, 100)
@@ -100,15 +92,12 @@ def apply_macros(base: Params, m: dict) -> Params:
     return p
 
 
-# ---------------------------------------------------------------- práce na pozadí
-
 class _Signals(QObject):
-    done = Signal(object, object)   # (štítek, výsledek)
+    done = Signal(object, object)
     failed = Signal(object, str)
 
 
 class Job(QRunnable):
-    """Spustí funkci ve vlákně a výsledek pošle signálem do GUI."""
 
     def __init__(self, tag, fn, *args):
         super().__init__()
@@ -123,10 +112,8 @@ class Job(QRunnable):
             self.signals.failed.emit(self.tag, str(exc))
 
 
-# ---------------------------------------------------------------- widgety
-
 class ImageView(QWidget):
-    clicked = Signal(float, float)  # relativní pozice kliknutí v obrázku (0..1)
+    clicked = Signal(float, float)
 
     def __init__(self):
         super().__init__()
@@ -150,7 +137,7 @@ class ImageView(QWidget):
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text)
             return
         scaled = self._pix.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
-        if scaled.width() > self._pix.width():   # nezvětšovat nad 100 %
+        if scaled.width() > self._pix.width():
             scaled = self._pix.size()
         x = (self.width() - scaled.width()) // 2
         y = (self.height() - scaled.height()) // 2
@@ -202,8 +189,6 @@ class ParamSlider(QWidget):
         self._refresh()
 
 
-# ---------------------------------------------------------------- hlavní okno
-
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -214,10 +199,10 @@ class MainWindow(QMainWindow):
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(2)
         self.path: str | None = None
-        self.lin: np.ndarray | None = None       # plné rozlišení, lineární uint16
-        self.small: np.ndarray | None = None     # zmenšený náhled
+        self.lin: np.ndarray | None = None
+        self.small: np.ndarray | None = None
         self.small_scale = 1.0
-        self.bg = None                           # model pozadí oblohy
+        self.bg = None
         self.crop_center = (0.5, 0.5)
         self.base_ev = 0.0
         self.render_id = 0
@@ -232,7 +217,6 @@ class MainWindow(QMainWindow):
         panel = QWidget()
         pl = QVBoxLayout(panel)
 
-        # --- jednoduché funkce
         quick = QGroupBox("Quick adjustments")
         ql = QVBoxLayout(quick)
         row = QHBoxLayout()
@@ -261,7 +245,6 @@ class MainWindow(QMainWindow):
         ql.addWidget(self.btn_zero)
         pl.addWidget(quick)
 
-        # --- podrobné posuvníky (schované, dokud je uživatel nechce)
         self.adv_toggle = QCheckBox("Show detailed settings (linked to quick adjustments)")
         self.adv_toggle.toggled.connect(lambda on: self.advanced.setVisible(on))
         pl.addWidget(self.adv_toggle)
@@ -337,7 +320,6 @@ class MainWindow(QMainWindow):
         self.set_params(Params())
         self.statusBar().showMessage("Ready")
 
-    # ---- parametry
 
     def params(self) -> Params:
         return Params(**{k: s.value() for k, s in self.sliders.items()})
@@ -347,7 +329,6 @@ class MainWindow(QMainWindow):
             self.sliders[k].set_value(v)
 
     def set_params(self, p: Params):
-        """Nové výchozí nastavení (Auto, Reset): rychlé úpravy se vynulují."""
         self.base = replace(p)
         for ms in self.macros.values():
             ms.set_value(0)
@@ -362,9 +343,6 @@ class MainWindow(QMainWindow):
         return {k: ms.value() / 100.0 for k, ms in self.macros.items()}
 
     def _on_advanced_changed(self):
-        # Ruční změna podrobného posuvníku: rychlé úpravy zůstanou, kde jsou.
-        # Posune se výchozí stav tak, aby "výchozí + rychlé úpravy" dalo právě
-        # to, co je teď nastaveno – další pohyb rychlou úpravou na to naváže.
         cur = asdict(self.params())
         calc = asdict(apply_macros(self.base, self._macro_values()))
         base = asdict(self.base)
@@ -375,7 +353,7 @@ class MainWindow(QMainWindow):
         self.schedule_render()
 
     def _zero_macros(self):
-        self.set_params(self.base)      # zpět na výchozí stav včetně ručních změn v podrobnostech
+        self.set_params(self.base)
 
     def reset_params(self):
         self.set_params(Params(exposure=self.base_ev))
@@ -389,7 +367,6 @@ class MainWindow(QMainWindow):
             self.set_params(pipeline.auto_astro_params(self.lin, self.small, self.bg))
 
     def crop_box(self):
-        """Ořez jako podíly (top, bottom, left, right)."""
         return tuple(self.crop_sliders[k].value() / 100.0 for k in ("top", "bottom", "left", "right"))
 
     @staticmethod
@@ -403,7 +380,6 @@ class MainWindow(QMainWindow):
                   self.act_exact, self.act_export, self.btn_astro, self.btn_auto):
             a.setEnabled(on)
 
-    # ---- načtení
 
     def open_dialog(self):
         start = os.path.dirname(self.path) if self.path else ""
@@ -450,7 +426,6 @@ class MainWindow(QMainWindow):
         self._set_enabled(self.lin is not None)
         QMessageBox.critical(self, "Error", msg)
 
-    # ---- náhled
 
     def _on_view_click(self, rx, ry):
         if self.lin is None:
@@ -480,7 +455,7 @@ class MainWindow(QMainWindow):
     def _start_render(self):
         if self.lin is None:
             return
-        if self.rendering:          # jeden výpočet najednou, další až po dokončení
+        if self.rendering:
             self.pending = True
             return
         self.rendering = True
@@ -490,7 +465,7 @@ class MainWindow(QMainWindow):
         if self.act_exact.isChecked() and not self.act_crop.isChecked():
             fit = self.small_scale
 
-            def exact(lin, p, bg):          # celé plné rozlišení, pak zmenšit
+            def exact(lin, p, bg):
                 out = pipeline.process(lin, p, 1.0, bg)
                 return cv2.resize(out, None, fx=fit, fy=fit, interpolation=cv2.INTER_AREA) if fit < 1 else out
 
@@ -519,7 +494,6 @@ class MainWindow(QMainWindow):
         self.rendering = False
         self.statusBar().showMessage(f"Preview error: {msg}")
 
-    # ---- export
 
     def export_dialog(self):
         if self.lin is None:
