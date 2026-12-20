@@ -90,6 +90,8 @@ The detailed settings can be hidden with the checkbox above them.
 
 White balance for Pixel DNGs is read from the AsShotWhiteXY tag (LibRaw doesn't support it).
 
+See [UML_DIAGRAM.md](UML_DIAGRAM.md) for diagrams of how the app works.
+
 ## Known limitations
 
 - Export doesn't keep EXIF data, and the output is always sRGB.
