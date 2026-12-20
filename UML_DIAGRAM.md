@@ -1,4 +1,4 @@
-# Pixel RAW Enhancer – UML diagrams
+# UML diagrams
 
 ## Class diagram
 
