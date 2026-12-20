@@ -10,7 +10,7 @@ import numpy as np
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QImage, QKeySequence, QPainter, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
     QMainWindow, QMessageBox, QProgressDialog, QPushButton, QScrollArea, QSlider, QSplitter,
     QVBoxLayout, QWidget,
 )
@@ -534,8 +534,41 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, "Export failed", msg)
 
 
+class WelcomeDialog(QDialog):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Welcome")
+        self.setFixedSize(460, 280)
+        self.setStyleSheet("background:#1e1e1e; color:#e0e0e0;")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(32, 32, 32, 24)
+        title = QLabel("Pixel RAW Enhancer")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        title.setStyleSheet("font-size:24px; font-weight:bold;")
+        owner = QLabel("RootOrbit property")
+        owner.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        owner.setStyleSheet("font-size:16px; color:#7fb2ff;")
+        note = QLabel("This software is the property of RootOrbit.\n© RootOrbit. All rights reserved.")
+        note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        note.setStyleSheet("font-size:12px; color:#a0a0a0;")
+        btn = QPushButton("Continue")
+        btn.setDefault(True)
+        btn.setStyleSheet("padding:8px 24px; background:#2d5fa8; color:white; border:none; border-radius:4px;")
+        btn.clicked.connect(self.accept)
+        lay.addStretch()
+        lay.addWidget(title)
+        lay.addSpacing(8)
+        lay.addWidget(owner)
+        lay.addSpacing(16)
+        lay.addWidget(note)
+        lay.addStretch()
+        lay.addWidget(btn, alignment=Qt.AlignmentFlag.AlignCenter)
+
+
 def main():
     app = QApplication(sys.argv)
+    if WelcomeDialog().exec() != QDialog.DialogCode.Accepted:
+        sys.exit(0)
     win = MainWindow()
     win.show()
     if len(sys.argv) > 1 and os.path.isfile(sys.argv[1]):
